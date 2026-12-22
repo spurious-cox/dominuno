@@ -1,4 +1,4 @@
-# Domin-Uno
+# Domin-Uno 1.0.1
 
 A scorekeeper for Mexican Train Dominoes on iPhone and iPad.
 
