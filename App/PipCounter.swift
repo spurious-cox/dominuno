@@ -69,7 +69,7 @@ enum PipCounter {
             s[(y1 + 1) * (w + 1) + (x1 + 1)] - s[y0 * (w + 1) + (x1 + 1)]
                 - s[(y1 + 1) * (w + 1) + x0] + s[y0 * (w + 1) + x0]
         }
-        var tile = [Bool](repeating: false, count: w * h)
+        var whites = [Double](repeating: 255, count: w * h)
         for y in 0..<h {
             let y0 = max(0, y - radius), y1 = min(h - 1, y + radius)
             for x in 0..<w {
@@ -77,13 +77,20 @@ enum PipCounter {
                 guard rough[i] else { continue }
                 let x0 = max(0, x - radius), x1 = min(w - 1, x + radius)
                 let n = boxSum(sumN, x0, y0, x1, y1)
-                let white = n > 0 ? boxSum(sumL, x0, y0, x1, y1) / n : 255
-                tile[i] = Double(lum[i]) > white * 0.86
+                if n > 0 { whites[i] = boxSum(sumL, x0, y0, x1, y1) / n }
             }
         }
 
+        struct Blob { var area = 0, minX = Int.max, minY = Int.max, maxX = 0, maxY = 0, edge = false; var deep = 0 }
+        // A pale pip under a flash is nearly as bright as its tile, while a dim photo needs a looser
+        // cutoff. So the tile is read at several cutoffs and each pip is taken from the first one
+        // that shows it as a round, enclosed patch.
+        var round: [Blob] = []
+        let minArea = max(6, (w * h) / 200_000)
+        for cutoff in [0.86, 0.90, 0.94] {
+        let tile = (0..<(w * h)).map { rough[$0] && Double(lum[$0]) > whites[$0] * cutoff }
+
         // Every patch of non-tile pixels.
-        struct Blob { var area = 0, minX = Int.max, minY = Int.max, maxX = 0, maxY = 0, edge = false }
         var seen = [Bool](repeating: false, count: w * h)
         var blobs: [Blob] = []
         var stack: [Int] = []
@@ -94,6 +101,7 @@ enum PipCounter {
             while let p = stack.popLast() {
                 let x = p % w, y = p / w
                 b.area += 1
+                if Double(lum[p]) <= whites[p] * 0.88 { b.deep += 1 }
                 b.minX = min(b.minX, x); b.maxX = max(b.maxX, x)
                 b.minY = min(b.minY, y); b.maxY = max(b.maxY, y)
                 if x == 0 || y == 0 || x == w - 1 || y == h - 1 { b.edge = true }
@@ -105,14 +113,23 @@ enum PipCounter {
             blobs.append(b)
         }
 
-        // Round, enclosed patches.
-        let minArea = max(6, (w * h) / 200_000)
-        let round = blobs.filter { b in
-            guard !b.edge, b.area >= minArea else { return false }
+        // Round, enclosed patches not already found.
+        for b in blobs {
+            // A faint smudge or shadow on a tile has next to nothing clearly darker than the tile;
+            // even the palest pip does.
+            guard !b.edge, b.area >= minArea, b.deep * 20 >= b.area else { continue }
             let bw = Double(b.maxX - b.minX + 1), bh = Double(b.maxY - b.minY + 1)
             let aspect = max(bw, bh) / min(bw, bh)
             let fill = Double(b.area) / (bw * bh)
-            return aspect <= 1.8 && fill >= 0.5 && fill <= 0.95
+            guard aspect <= 1.8, fill >= 0.5, fill <= 0.95 else { continue }
+            let known = round.contains {
+                // The same pip: one patch's center lies inside the other's box.
+                let x = (b.minX + b.maxX) / 2, y = (b.minY + b.maxY) / 2
+                let kx = ($0.minX + $0.maxX) / 2, ky = ($0.minY + $0.maxY) / 2
+                return ($0.minX...$0.maxX ~= x && $0.minY...$0.maxY ~= y) || (b.minX...b.maxX ~= kx && b.minY...b.maxY ~= ky)
+            }
+            if !known { round.append(b) }
+        }
         }
         guard !round.isEmpty else { return Result(pips: []) }
 
