@@ -14,6 +14,10 @@ Paste these into App Store Connect.
 - **Support URL:** https://github.com/spurious-cox/dominuno
 - **Copyright:** 2026 Tim McCoy
 
+## What's New in This Version (1.0.1)
+
+Fixed: the keyboard could cover the camera button when counting pips. Pale gray pips are now counted more reliably, including in flash photos.
+
 ## Promotional text (170)
 
 Down to one tile? Shout Domin-Uno! Then let the camera count everyone else's pips. Easy scorekeeping for Mexican Train game night.
