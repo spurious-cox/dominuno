@@ -75,12 +75,13 @@ struct ContentView: View {
         }
         .fullScreenCover(item: $counting) { target in
             PipCountView(playerName: target.name, onUse: { points in
+                dismissKeyboard()
                 if let i = game.state.players.firstIndex(where: { $0.id == target.id }) {
                     game.state.players[i].entry = String(points)
                     game.tidyRows()
                 }
                 counting = nil
-            }, onCancel: { counting = nil })
+            }, onCancel: { dismissKeyboard(); counting = nil })
         }
     }
 
@@ -139,10 +140,19 @@ struct ContentView: View {
                 PlayerLine(row: $row,
                            name: Binding(get: { row.name }, set: { game.setName(row.id, $0) }),
                            width: width, focus: $focus,
-                           onCount: { focus = nil; counting = PipTarget(id: row.id, name: row.name) })
+                           onCount: { dismissKeyboard(); counting = PipTarget(id: row.id, name: row.name) })
                     .padding(.bottom, width * 0.035)
             }
         }
+        // While the camera is up no field can take the keyboard: lifting the finger after the
+        // touch and hold would otherwise select (x), covering the shutter button.
+        .disabled(counting != nil)
+    }
+
+    /// Puts the keyboard away, whichever field holds it.
+    private func dismissKeyboard() {
+        focus = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: Green row — the double that starts this round (12 down to the double-blank)

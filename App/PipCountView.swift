@@ -13,6 +13,15 @@ struct PipCountView: View {
     @State private var points = 0
 
     var body: some View {
+        content
+            // Nothing here is typed into, so a keyboard that appears is put away at once.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if picking {
             ImagePicker { image in
                 if let image {
